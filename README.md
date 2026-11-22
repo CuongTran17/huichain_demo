@@ -14,7 +14,7 @@ Frontend trong `demo/classroom/` chạy trên Vercel. `App.tsx` điều phối t
 
 ### Hoàn thành đủ sáu kỳ
 
-Mỗi kỳ, sáu ví góp 100 USDC mỗi ví. Người chưa lĩnh chào lãi, ứng viên thắng ký lĩnh và gửi ETH ký quỹ. Sau kỳ 6, host chốt phân bổ và từng thành viên ký rút tài sản. Có thể xem lại dây đã hoàn thành đủ sáu kỳ, được triển khai ở block `11969004`. [Bảng chiếu của dây đã hoàn thành](https://huichain-demo.vercel.app/display?wire=0x6e8751Ca3b0a9Dc8F6A2E3139A57C3DE65290C6A&block=11969004) · [Giao dịch chốt trên Sepolia Etherscan](https://sepolia.etherscan.io/tx/0xb1098e66e2a83771131641a2013f71f67d23259782a3b1bec9e18901b70d61fd)
+Mỗi kỳ, sáu ví góp 100 USDC mỗi ví. Người chưa lĩnh chào lãi, ứng viên thắng ký lĩnh và gửi ETH ký quỹ. Sau kỳ 6, host chốt phân bổ và từng thành viên ký rút tài sản.
 
 ![Luồng giao dịch khi đủ sáu kỳ](docs/diagrams/demo-hoan-thanh-sau-ky.png)
 
@@ -23,6 +23,15 @@ Mỗi kỳ, sáu ví góp 100 USDC mỗi ví. Người chưa lĩnh chào lãi, �
 Nếu có người thiếu góp khi hết hạn, host chuyển dây sang quyết toán. Người đã lĩnh còn tuân thủ có thể nộp USDC trước hạn. Host có thể thanh lý ETH đủ điều kiện qua router Uniswap V2, rồi chốt phân bổ. Hợp đồng ưu tiên hoàn gốc cho người chưa lĩnh.
 
 ![Luồng xử lý thiếu góp và quyết toán](docs/diagrams/demo-bo-gop-va-quyet-toan.png)
+
+## Minh chứng trên Sepolia
+
+| Dây | Contract | Block triển khai | Liên kết |
+| --- | --- | ---: | --- |
+| Dây trong ảnh phòng chờ của báo cáo | `0x5943CE77Abb1baeBAF2331f4e8eA119B703006Ec` | `11989958` | [Giao dịch triển khai](https://sepolia.etherscan.io/tx/0x7a849abf2484d3980ba0dd4bbe0cb295a44046d90ec1ff1b867811f2332b8a89) |
+| Dây đã hoàn thành đủ sáu kỳ | `0x6e8751Ca3b0a9Dc8F6A2E3139A57C3DE65290C6A` | `11969004` | [Bảng chiếu](https://huichain-demo.vercel.app/display?wire=0x6e8751Ca3b0a9Dc8F6A2E3139A57C3DE65290C6A&block=11969004) · [Giao dịch chốt](https://sepolia.etherscan.io/tx/0xb1098e66e2a83771131641a2013f71f67d23259782a3b1bec9e18901b70d61fd) |
+
+Bảng chiếu của dây đã hoàn thành hiển thị **Kỳ 6/6**, **3.600 USDC đã góp lũy kế** và **0 ETH còn khóa**. Giao dịch chốt được xác nhận ở block `11983118`. Sơ đồ bỏ góp ở trên mô tả kịch bản trình diễn. Minh chứng onchain tại đây ghi nhận luồng hoàn thành đủ sáu kỳ.
 
 ## Chạy và kiểm thử trên máy
 
@@ -78,15 +87,21 @@ Contract không có nút bùng giả: người chơi bỏ góp và host chuyển
 
 Thư mục [`abm/`](abm/) chứa mô hình sáu người theo dõi từng thành viên qua các kỳ góp, chào lãi, lĩnh, bỏ góp và quyết toán. Mô phỏng dùng kỳ 30 ngày và cửa sổ giá ETH lịch sử để đo số USDC gốc được hoàn khi dây dừng.
 
-Trong bộ thử theo giá đóng cửa, **250%** là mức ký quỹ thấp nhất trên lưới đã thử đạt tiêu chí hoàn đủ gốc, với **0 ca mất gốc trong 839.376 lượt**. Khi dùng giá đáy ngày 18/06/2022, ở cùng mức 250% có **22/825 lượt mất gốc**. Mức **180%** là cấu hình riêng của demo Sepolia.
+Quét chính ở mức 180–200% có **4.196.880 lượt**. Trong phép quét mở rộng theo giá đóng cửa, **250%** là mức ký quỹ thấp nhất trên lưới đã thử hoàn đủ gốc cho từng người chưa lĩnh, với **0 ca mất gốc trong 839.376 lượt**. Mức **180%** là cấu hình của demo Sepolia.
+
+Ở mức 250%, phép phát lại tám ngày giảm giá ghi **6.141 lượt theo giá đóng cửa** và **6.141 lượt theo giá đáy**, tổng cộng **12.282 lượt có bán ETH vào ngày sự kiện**. Riêng ngày 18/06/2022, có **0/825 lượt mất gốc theo giá đóng cửa** và **22/825 theo giá đáy**.
 
 Dashboard Streamlit mở mặc định ở **Kết quả báo cáo BTL**, với biểu đồ quét ký quỹ, bộ chọn ngày giảm và nút phát lại ca 18/06/2022. Trang chạy local từ thư mục `abm/`.
 
-[Cách chạy ABM và dashboard Streamlit](abm/README.md) · [Kết quả quét ký quỹ](abm/results/phase-b-upper-2022-2026-verified/report.md) · [Kiểm thử theo giá đáy](abm/results/phase-b-crash-15-20/report.md) · [Lịch sử commit ABM](https://github.com/CuongTran17/huichain_demo/commits/abm-history/)
+[Cách chạy ABM và dashboard Streamlit](abm/README.md) · [Quét chính 180–200%](abm/results/phase-b-2022-2026-verified/phase_b_summary.csv) · [Quét mở rộng trên 200%](abm/results/phase-b-upper-2022-2026-verified/report.md) · [Dữ liệu phát lại giá đóng cửa và giá đáy](abm/results/phase-b-crash-15-20/historical_event_replays.csv) · [Lịch sử commit ABM](https://github.com/CuongTran17/huichain_demo/commits/abm-history/)
 
-## Đưa frontend lên Vercel khi có repo GitHub mới
+## Triển khai frontend trên Vercel
 
-Trong Vercel chọn **Root Directory = `demo`**, Framework = Vite, Install = `npm ci`, Build = `npm run build`, Output = `dist`. Ba Environment Variables **công khai** là `VITE_WIRE_ADDRESS`, `VITE_DEPLOY_BLOCK`, `VITE_SEPOLIA_RPC_URL`. Bản build sáu người **từ chối** địa chỉ contract năm người cũ. Để site đang chạy không bị gián đoạn, giữ bản frontend năm người đang phục vụ địa chỉ cũ, diễn tập bản sáu người ở môi trường riêng; chỉ đổi bản build và địa chỉ/block sang contract sáu người **cùng một đợt** sau khi kiểm tra sáu ví và bảng chiếu. Vercel chỉ phục vụ file tĩnh; không triển khai backend hoặc bot. Không đặt private key hay RPC key bí mật vào biến `VITE_`.
+Cấu hình **Root Directory = `demo`**, **Framework = Vite**, **Install Command = `npm ci`**, **Build Command = `npm run build`** và **Output Directory = `dist`**.
+
+Đặt `VITE_WIRE_ADDRESS` và `VITE_DEPLOY_BLOCK` thành địa chỉ và block triển khai của cùng một dây sáu người trên Sepolia. Đặt `VITE_SEPOLIA_RPC_URL` thành URL RPC công khai. Sau khi triển khai, mở trang người chơi và bảng chiếu để kiểm tra cả hai đọc đúng dây. Khi muốn xem một dây khác, dùng liên kết có `wire` và `block`; khi muốn đổi dây mặc định, cập nhật hai biến và triển khai lại.
+
+Vercel phục vụ frontend tĩnh trong `demo/`. Dashboard ABM chạy riêng từ `abm/`. Biến `VITE_*` được công khai trong mã frontend, vì vậy chỉ dùng giá trị công khai.
 
 ## Diễn tập trong lớp
 
@@ -104,6 +119,5 @@ Nếu dây dừng sớm, **allowance còn lại không tự mất**. Người ch
 - Chào lãi công khai trên chain, không phải đấu giá kín.
 - Giá Uniswap Sepolia khác thị trường thật; quote, trượt giá và tính thanh khoản có thể đổi trước khi transaction được xác nhận. Claim/thanh lý có thể revert; làm mới dữ liệu và thử lại.
 - ETH spot hiển thị không phải số USDC chắc chắn thu được khi bán. Không có Chainlink, margin call, bảo lãnh đủ 100%, kiểm toán bảo mật hoặc triển khai mainnet.
-- Sáu ví thật trên Sepolia vẫn cần thử ít nhất một vòng góp, chào, lĩnh và một ca quyết toán trước buổi học. Các test local và build **không thay thế** kiểm thử đó.
 
 [Đặc tả năm người lịch sử](docs/superpowers/specs/2026-10-19-five-wallet-classroom-sepolia-design.md) · [Kế hoạch năm người lịch sử](docs/superpowers/plans/2026-10-19-five-wallet-classroom-sepolia.md)
