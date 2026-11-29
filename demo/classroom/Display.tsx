@@ -16,12 +16,13 @@ export function Display({ snapshot, now, stale }: { snapshot: ClassroomSnapshot;
   const totalIn = contributed.reduce((a, b) => a + b, 0n);
   const totalOut = payouts.reduce((a, b) => a + b, 0n);
   const approxEthUsdc = snapshot.reserveWeth > 0n ? snapshot.ethBalance * snapshot.reserveUsdc / snapshot.reserveWeth : 0n;
-  const left = snapshot.state.deadline > 0n ? Math.max(0, Number(snapshot.state.deadline - now)) : undefined;
+  const completed = snapshot.state.phase === 5;
+  const left = !completed && snapshot.state.deadline > 0n ? Math.max(0, Number(snapshot.state.deadline - now)) : undefined;
   const returns = snapshot.members.map((_, id) => memberReturnSummary(snapshot, id));
   return <>
-    <section className="display-hero"><div><p className="eyebrow">BẢNG CHIẾU · TRỰC TIẾP TỪ SEPOLIA</p><h1>Dây hụi đang ở <span>{phaseNames[snapshot.state.phase].toLowerCase()}.</span></h1>
+    <section className="display-hero"><div><p className="eyebrow">BẢNG CHIẾU · TRỰC TIẾP TỪ SEPOLIA</p><h1>{completed ? <>Dây hụi đã <span>hoàn thành.</span></> : <>Dây hụi đang ở <span>{phaseNames[snapshot.state.phase].toLowerCase()}.</span></>}</h1>
       <p>Kỳ {snapshot.state.period + 1} trong {MEMBER_COUNT} · {snapshot.memberCount} trong {MEMBER_COUNT} ví đã được duyệt · Block {snapshot.blockNumber.toString()}</p></div>
-      <div className="countdown"><small>{left === undefined ? "TRẠNG THÁI CUỐI" : "CÒN LẠI TRÊN ĐỒNG HỒ"}</small><strong>{left === undefined ? "—" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</strong><span>Host phải ký chuyển bước; đồng hồ hết hạn không tự chuyển.</span></div></section>
+      <div className="countdown"><small>{left === undefined ? "TRẠNG THÁI CUỐI" : "CÒN LẠI TRÊN ĐỒNG HỒ"}</small><strong>{left === undefined ? (completed ? phaseNames[snapshot.state.phase] : "—") : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</strong>{!completed && <span>Host phải ký chuyển bước; đồng hồ hết hạn không tự chuyển.</span>}</div></section>
     {stale && <div className="notice error" role="alert">Dữ liệu trên màn chiếu là block cũ. Không dùng số này để ký hoặc kết luận.</div>}
     <section className="projector-metrics" aria-label="Các số liệu hiện tại">
       <article><small>USDC thực ở contract</small><strong>{micro(snapshot.usdcBalance)}</strong><span>USDC · số dư thật</span></article>

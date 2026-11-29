@@ -130,6 +130,23 @@ it("shows each member's USDC and ETH return breakdown on the projector", () => {
   assert.match(html, /ETH còn rút/);
 });
 
+it("shows a clear final status on the projector when the wire completes", () => {
+  const s = snapshot();
+  s.state.phase = 1;
+  s.state.deadline = 190n;
+  const render = () => renderToStaticMarkup(createElement(Display, { snapshot: s, now: 100n, stale: false }));
+  const active = render();
+  assert.match(active, /<strong>1:30<\/strong>/);
+  assert.match(active, /Host phải ký chuyển bước/);
+
+  s.state.phase = 5;
+  s.state.period = 5;
+  s.state.deadline = 0n;
+  const completed = render();
+  assert.match(completed, /TRẠNG THÁI CUỐI<\/small><strong>Hoàn thành<\/strong>/);
+  assert.doesNotMatch(completed, /Host phải ký chuyển bước/);
+});
+
 it("shows the player's own return details without promising interest before finalization", () => {
   const s = snapshot();
   s.members[0].winningInterest = 41_095_890n;
