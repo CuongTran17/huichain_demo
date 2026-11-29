@@ -4,6 +4,12 @@ Bản demo lớp học cho sáu người dùng sáu ví chơi dây hụi bằng 
 
 > Mỗi dây hụi là một contract riêng trên Sepolia; contract đã kết thúc không thể reset. Contract năm người cũ tại `0xa28B310Cc345E693bc468829b08e1f08a50d6c47` là bản lịch sử, không dùng với frontend sáu người. Không dùng tiền thật. Tỷ lệ ký quỹ 180% chỉ là tham số demo, không bảo đảm tránh mất gốc.
 
+## Mở nhanh
+
+- [Bảng chiếu dây đã hoàn thành](https://huichain-demo.vercel.app/display?wire=0x6e8751Ca3b0a9Dc8F6A2E3139A57C3DE65290C6A&block=11969004) · Mở trong trình duyệt để xem dây sáu kỳ.
+- [Chạy dashboard ABM trên Windows](abm/README.md#chạy-giao-diện-nghiên-cứu-trên-windows) · Mở kết quả báo cáo và phát lại ca 18/06/2022.
+- [Lịch sử commit ABM](https://github.com/CuongTran17/huichain_demo/commits/abm-history/) · Xem lịch sử phát triển mô hình.
+
 ## Kiến trúc và luồng demo
 
 ### Kiến trúc mã nguồn
@@ -35,7 +41,7 @@ Bảng chiếu của dây đã hoàn thành hiển thị **Kỳ 6/6**, **3.600 U
 
 ## Chạy và kiểm thử trên máy
 
-Yêu cầu Node.js 22 trở lên. Trong PowerShell:
+Yêu cầu Node.js 22.12 trở lên. Mở PowerShell tại thư mục gốc của repo:
 
 ```powershell
 cd .\demo
@@ -87,13 +93,15 @@ Contract không có nút bùng giả: người chơi bỏ góp và host chuyển
 
 Thư mục [`abm/`](abm/) chứa mô hình sáu người theo dõi từng thành viên qua các kỳ góp, chào lãi, lĩnh, bỏ góp và quyết toán. Mô phỏng dùng kỳ 30 ngày và cửa sổ giá ETH lịch sử để đo số USDC gốc được hoàn khi dây dừng.
 
-Quét chính ở mức 180–200% có **4.196.880 lượt**. Trong phép quét mở rộng theo giá đóng cửa, **250%** là mức ký quỹ thấp nhất trên lưới đã thử hoàn đủ gốc cho từng người chưa lĩnh, với **0 ca mất gốc trong 839.376 lượt**. Mức **180%** là cấu hình của demo Sepolia.
+[Phase A](abm/results/phase-a-2022-annual/final_report.md) dùng dữ liệu năm 2022 và các nhóm bỏ góp đặt trước. **185%** là mức ký quỹ thấp nhất trên lưới Phase A đạt tiêu chí hoàn đủ gốc theo giá đóng cửa.
+
+Phase B mở rộng dữ liệu đến 31/10/2026 và xét thêm bỏ góp theo giá tại kỳ đến hạn. Đợt quét chính ở mức 180–200% có **4.196.880 lượt**. Trong phép quét mở rộng theo giá đóng cửa, **250%** là mức ký quỹ thấp nhất trên lưới đã thử hoàn đủ gốc cho từng người chưa lĩnh, với **0 ca mất gốc trong 839.376 lượt**. Mức **180%** là cấu hình của demo Sepolia.
 
 Ở mức 250%, phép phát lại tám ngày giảm giá ghi **6.141 lượt theo giá đóng cửa** và **6.141 lượt theo giá đáy**, tổng cộng **12.282 lượt có bán ETH vào ngày sự kiện**. Riêng ngày 18/06/2022, có **0/825 lượt mất gốc theo giá đóng cửa** và **22/825 theo giá đáy**.
 
 Dashboard Streamlit mở mặc định ở **Kết quả báo cáo BTL**, với biểu đồ quét ký quỹ, bộ chọn ngày giảm và nút phát lại ca 18/06/2022. Trang chạy local từ thư mục `abm/`.
 
-[Cách chạy ABM và dashboard Streamlit](abm/README.md) · [Quét chính 180–200%](abm/results/phase-b-2022-2026-verified/phase_b_summary.csv) · [Quét mở rộng trên 200%](abm/results/phase-b-upper-2022-2026-verified/report.md) · [Dữ liệu phát lại giá đóng cửa và giá đáy](abm/results/phase-b-crash-15-20/historical_event_replays.csv) · [Lịch sử commit ABM](https://github.com/CuongTran17/huichain_demo/commits/abm-history/)
+[Cách chạy ABM và dashboard Streamlit](abm/README.md) · [Quét chính 180–200%](abm/results/phase-b-2022-2026-verified/phase_b_summary.csv) · [Quét mở rộng trên 200%](abm/results/phase-b-upper-2022-2026-verified/report.md) · [Dữ liệu phát lại giá đóng cửa và giá đáy](abm/results/phase-b-crash-15-20/historical_event_replays.csv)
 
 ## Triển khai frontend trên Vercel
 

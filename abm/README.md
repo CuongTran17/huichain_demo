@@ -28,28 +28,28 @@ Nghiệm thu ngày 2026-10-16: 242 kiểm thử đạt; corpus180 jobs/2.134.080
 
 ### Chạy giao diện nghiên cứu trên Windows
 
-Mở PowerShell **tại thư mục dự án có `pyproject.toml`**. Cần Python 3.12 trở lên. Lần đầu, tạo môi trường và cài nhóm phụ thuộc cho web:
+Mở PowerShell tại thư mục gốc `huichain_demo` sau khi clone. Dùng Python 3.12 để tạo môi trường và chạy Streamlit:
 
 ```powershell
+cd .\abm
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev,web]"
-```
-
-Web cần CSV giá ETH hằng ngày. Nếu chưa có, tải giá đóng cửa ETH/USDT năm 2022 từ kho Binance (bước này cần Internet):
-
-```powershell
-.\.venv\Scripts\rosca-sim.exe fetch-binance-prices --start 2022-01-01 --end 2022-12-31 --output data/eth_usdt_binance_2022.csv
-```
-
-Sau đó mở giao diện, chỉ cho truy cập từ chính máy này:
-
-```powershell
 .\.venv\Scripts\python.exe -m streamlit run src/rosca_sim/web_app.py --server.address 127.0.0.1
 ```
 
-Mở `http://127.0.0.1:8501` nếu trình duyệt chưa tự mở. Ở thanh bên, nhập **đường dẫn tuyệt đối** của CSV; dùng `(Resolve-Path .\data\eth_usdt_binance_2022.csv).Path` trong PowerShell để lấy đường dẫn. Ghi tên nguồn, chọn `USDT`, rồi trong **So sánh kịch bản** chọn một ngày bắt đầu hợp lệ ở mục **Chỉnh điều kiện dây hụi**, bấm **Lưu điều kiện dây** và **Chạy các kịch bản**. Muốn tìm ngưỡng, chuyển sang **Quét tự động và tìm ngưỡng**, chọn dải tỷ lệ và số cửa sổ, rồi bấm **Quét tỷ lệ**. Năm 2022 chỉ là ví dụ; dữ liệu phải đủ số ngày cho cả dây và thời gian ân hạn.
+Mở `http://127.0.0.1:8501` nếu trình duyệt chưa tự mở. Trang **Kết quả báo cáo BTL** dùng dữ liệu và kết quả đi kèm repo. Chọn ngày 18/06/2022 rồi bấm **Phát lại ca 18/06/2022** để đối chiếu hai giá bán.
 
-Lần sau chỉ cần chạy lại lệnh `streamlit run` ở trên, không cần tạo `.venv` hay tải lại CSV. Nhấn `Ctrl+C` trong PowerShell để dừng web. Giao diện **không** kết nối ví hay đặt lệnh giao dịch. CSV tự chuẩn bị cũng dùng được nếu có đúng hai cột `date,close`, mỗi ngày một giá dương và không trùng ngày.
+### Chọn CSV cho kịch bản tự cấu hình
+
+Trong **So sánh kịch bản** hoặc **Quét tự động và tìm ngưỡng**, nhập đường dẫn tuyệt đối của CSV vào thanh bên. Dùng tệp giá Phase B có sẵn và chọn đơn vị `USDT`.
+
+```powershell
+(Resolve-Path .\data\eth_usdt_binance_phase_b.csv).Path
+```
+
+Nếu dùng CSV riêng, chuẩn bị hai cột `date,close`, mỗi ngày một giá dương và đủ dữ liệu cho cả dây cùng thời gian quyết toán. Lệnh tải dữ liệu Binance và chạy nghiên cứu theo lô nằm ở phần Phase B bên dưới.
+
+Lần sau, chạy lại lệnh Streamlit từ thư mục `abm/`. Dùng Ctrl+C để dừng.
 
 Ở **So sánh kịch bản**, chỉnh dây mẫu, chào lãi, ETH sẵn có, khả năng nộp USDC, ngày bùng, trượt giá khi bán ETH và cách quyết toán; bấm **Lưu điều kiện dây**, rồi **Chạy các kịch bản**. Có thể nhân bản dây để đổi một giả định, nhập/xuất JSON, lọc biểu đồ và tải các bảng CSV. Biểu đồ chi tiết thể hiện giá đóng cửa, thời điểm lĩnh/dừng/bán ETH, tiền trong quỹ và lỗ của từng người. Người đã lĩnh vẫn chỉ đóng mức góp cố định về sau; lãi thắng đã khấu trừ ngay lúc lĩnh và ở lại quỹ.
 
@@ -63,7 +63,7 @@ Tiền góp định kỳ được giả định đủ trừ sự kiện bùng/b�
 
 Biểu đồ sweep cho thấy lỗ trung bình, lỗ lớn nhất của một người, tỷ lệ cửa sổ bị lỗ, tỷ lệ dây hoàn thành và đánh đổi với lượng ETH khóa quy đổi. Bảng có số lượt lĩnh trung bình và số lượt không có người đủ điều kiện lĩnh; không có bid cũng có thể gây `no_eligible_bid`, không chỉ thiếu ETH. Kịch bản cố ý có bùng có thể không hoàn thành dù thu đủ gốc. Lượng khóa lúc lĩnh là proxy quy mô vốn, không phải chi phí vốn hay số ngày bị khóa. File `tung_luot.csv` giữ seed, cửa sổ ngày và `scenario_json` đúng theo tỷ lệ đã chạy để đối chiếu giả định; muốn tái lập còn phải giữ bản CSV giá ETH gốc tương ứng với nhãn nguồn.
 
-Giá ETH dùng trong web là **giá đóng cửa từng ngày**, không phải giá thực thi lúc bán. `Giá bán mô phỏng = giá đóng cửa × (1 − liquidation_slippage)`: baseline 0%; 5% và 10% chỉ là giả định phân tích độ nhạy, không phải dữ liệu trượt giá đo được. UI nhập theo phần trăm, JSON lưu tỷ lệ (5% thành `0.05`); giá trị phải từ 0 đến dưới 100%. Web lịch sử từ chối `stress_drop` và `execution_price_overrides` khi nhập JSON, giữ lưới tỷ lệ không bị sàn stress tự nâng. CLI vẫn hỗ trợ các kịch bản stress riêng.
+Trong **So sánh kịch bản** và **Quét tự động và tìm ngưỡng**, đầu vào là **giá đóng cửa từng ngày**. Mục **Kết quả báo cáo BTL** đối chiếu giá đóng cửa và giá đáy tại ngày bán của các ca phát lại. Hai chế độ tự cấu hình dùng công thức `Giá bán mô phỏng = giá đóng cửa × (1 − liquidation_slippage)`: baseline 0%; 5% và 10% chỉ là giả định phân tích độ nhạy, không phải dữ liệu trượt giá đo được. UI nhập theo phần trăm, JSON lưu tỷ lệ (5% thành `0.05`); giá trị phải từ 0 đến dưới 100%. Web lịch sử từ chối `stress_drop` và `execution_price_overrides` khi nhập JSON, giữ lưới tỷ lệ không bị sàn stress tự nâng. CLI vẫn hỗ trợ các kịch bản stress riêng.
 
 Quy đổi ETH theo giá USD/USDT sang nghĩa vụ USDC dùng giả định 1 USD hoặc 1 USDT xấp xỉ 1 USDC; chưa mô phỏng mất neo stablecoin, râu nến, sổ lệnh, thất bại thanh lý hay thông đồng. Các vụ bùng và mức chào lãi là đầu vào giả định. Tỷ lệ lượt lỗ trong mẫu **không phải xác suất mất tiền ngoài thực tế**; test giá hằng số/cú sốc nhân tạo chỉ kiểm tra số học, không phải kết quả thị trường.
 
