@@ -40,6 +40,7 @@ const LOG_PAGE_SIZE = 50_000n; // PublicNode counts both endpoints of an eth_get
 type ClassroomLog = Pick<Log<bigint, number, false>, "blockNumber" | "transactionHash" | "data" | "topics">;
 type ExplorerLog = { blockNumber: Hex; transactionHash: Hex; data: Hex; topics: (Hex | null)[]; logIndex: Hex };
 const EXPLORER_LOG_LIMIT = 1_000;
+const archivedHistory = new WeakMap<PublicClient, { key: string; logs: Promise<ClassroomLog[]> }>();
 
 async function readBlockscoutLogs(wire: Address, fromBlock: bigint, toBlock: bigint): Promise<ClassroomLog[]> {
   const url = new URL("https://eth-sepolia.blockscout.com/api");
@@ -71,17 +72,35 @@ async function readBlockscoutLogs(wire: Address, fromBlock: bigint, toBlock: big
 async function readClassroomLogs(client: PublicClient, wire: Address, deployBlock: bigint, blockNumber: bigint) {
   if (deployBlock > blockNumber) throw new Error("Block triển khai nằm sau block Sepolia mới nhất.");
 
-  const logs: ClassroomLog[] = [];
-  for (let fromBlock = deployBlock; fromBlock <= blockNumber; fromBlock += LOG_PAGE_SIZE) {
+  const pages: ClassroomLog[][] = [];
+  const finalPageStart = deployBlock + ((blockNumber - deployBlock) / LOG_PAGE_SIZE) * LOG_PAGE_SIZE;
+  // Read recent logs first so one indexer request can cover the entire pruned prefix.
+  for (let fromBlock = finalPageStart; fromBlock >= deployBlock; fromBlock -= LOG_PAGE_SIZE) {
     const pageEnd = fromBlock + LOG_PAGE_SIZE - 1n;
     const toBlock = pageEnd < blockNumber ? pageEnd : blockNumber;
-    const page = await client.getLogs({ address: wire, fromBlock, toBlock }).catch(error => {
+    const key = `${wire}:${deployBlock}:${toBlock}`;
+    const cached = archivedHistory.get(client);
+    if (cached?.key === key) {
+      pages.push(await cached.logs);
+      break;
+    }
+    try {
+      pages.push(await client.getLogs({ address: wire, fromBlock, toBlock }));
+    } catch (error) {
       if (!/pruned history unavailable/i.test(String(error))) throw error;
-      return readBlockscoutLogs(wire, fromBlock, toBlock);
-    });
-    for (const log of page) logs.push(log);
+      const existing = archivedHistory.get(client);
+      const logs = existing?.key === key ? existing.logs : readBlockscoutLogs(wire, deployBlock, toBlock);
+      archivedHistory.set(client, { key, logs });
+      try {
+        pages.push(await logs);
+      } catch (archiveError) {
+        if (archivedHistory.get(client)?.logs === logs) archivedHistory.delete(client);
+        throw archiveError;
+      }
+      break;
+    }
   }
-  return logs;
+  return pages.reverse().flat();
 }
 
 export async function readClassroomSnapshot(client: PublicClient, wire: Address, deployBlock: bigint): Promise<ClassroomSnapshot> {

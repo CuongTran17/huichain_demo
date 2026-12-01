@@ -82,10 +82,10 @@ it("reads a single block and rejects missing event history instead of inventing 
   const archiveFetch = t.mock.method(globalThis, "fetch", async (url: URL) => {
     assert.equal(url.origin, "https://eth-sepolia.blockscout.com");
     assert.equal(url.searchParams.get("address"), wire);
-    assert.equal(url.searchParams.get("fromBlock"), "50010");
+    assert.equal(url.searchParams.get("fromBlock"), "10");
     assert.equal(url.searchParams.get("toBlock"), "100009");
     const topics = encodeEventTopics({ abi: classroomAbi, eventName: "JoinRequested", args: { account: applicant } });
-    return Response.json({ status: "1", message: "OK", result: [100_009, 50_010].map(block => ({
+    return Response.json({ status: "1", message: "OK", result: [100_009n, 50_010n, 50_009n, 10n].map(block => ({
       blockNumber: `0x${block.toString(16)}`, transactionHash: "0x02", logIndex: "0x1", data: "0x",
       topics: [...topics, null],
     })) });
@@ -97,5 +97,6 @@ it("reads a single block and rejects missing event history instead of inventing 
   const recovered = await readClassroomSnapshot(pruned, wire, 10n);
   assert.deepEqual(recovered.history.map(item => item.blockNumber), eventBlocks);
   assert.deepEqual(recovered.applicants, [applicant]);
+  assert.deepEqual((await readClassroomSnapshot(pruned, wire, 10n)).history, recovered.history);
   assert.equal(archiveFetch.mock.callCount(), 1);
 });
