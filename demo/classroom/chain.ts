@@ -2,6 +2,7 @@ import { decodeEventLog, type Address, type Hex, type Log, type PublicClient } f
 import { classroomAbi } from "../shared/classroom-abi.js";
 import { PAIR, ROUTER, USDC } from "../shared/config.js";
 import { MEMBER_COUNT } from "./model.js";
+import completedWireHistory from "./completed-wire-history.json" with { type: "json" };
 
 export const tokenAbi = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
@@ -59,6 +60,10 @@ async function readBlockscoutLogs(wire: Address, fromBlock: bigint, toBlock: big
     const middle = (fromBlock + toBlock) / 2n;
     return [...await readBlockscoutLogs(wire, fromBlock, middle), ...await readBlockscoutLogs(wire, middle + 1n, toBlock)];
   }
+  return normalizeExplorerLogs(result);
+}
+
+function normalizeExplorerLogs(result: ExplorerLog[]): ClassroomLog[] {
   return result.map(log => {
     const [selector, ...indexed] = log.topics;
     if (!selector) throw new Error("Blockscout trả về sự kiện thiếu chữ ký.");
@@ -73,12 +78,16 @@ async function readClassroomLogs(client: PublicClient, wire: Address, deployBloc
   if (deployBlock > blockNumber) throw new Error("Block triển khai nằm sau block Sepolia mới nhất.");
 
   const pages: ClassroomLog[][] = [];
-  const finalPageStart = deployBlock + ((blockNumber - deployBlock) / LOG_PAGE_SIZE) * LOG_PAGE_SIZE;
+  const checkpoint = BigInt(completedWireHistory.throughBlock);
+  const useCheckpoint = wire.toLowerCase() === completedWireHistory.wire.toLowerCase()
+    && deployBlock === BigInt(completedWireHistory.fromBlock);
+  const firstBlock = useCheckpoint ? checkpoint + 1n : deployBlock;
+  const finalPageStart = firstBlock + ((blockNumber - firstBlock) / LOG_PAGE_SIZE) * LOG_PAGE_SIZE;
   // Read recent logs first so one indexer request can cover the entire pruned prefix.
-  for (let fromBlock = finalPageStart; fromBlock >= deployBlock; fromBlock -= LOG_PAGE_SIZE) {
+  for (let fromBlock = finalPageStart; blockNumber >= firstBlock && fromBlock >= firstBlock; fromBlock -= LOG_PAGE_SIZE) {
     const pageEnd = fromBlock + LOG_PAGE_SIZE - 1n;
     const toBlock = pageEnd < blockNumber ? pageEnd : blockNumber;
-    const key = `${wire}:${deployBlock}:${toBlock}`;
+    const key = `${wire}:${firstBlock}:${toBlock}`;
     const cached = archivedHistory.get(client);
     if (cached?.key === key) {
       pages.push(await cached.logs);
@@ -89,7 +98,7 @@ async function readClassroomLogs(client: PublicClient, wire: Address, deployBloc
     } catch (error) {
       if (!/pruned history unavailable/i.test(String(error))) throw error;
       const existing = archivedHistory.get(client);
-      const logs = existing?.key === key ? existing.logs : readBlockscoutLogs(wire, deployBlock, toBlock);
+      const logs = existing?.key === key ? existing.logs : readBlockscoutLogs(wire, firstBlock, toBlock);
       archivedHistory.set(client, { key, logs });
       try {
         pages.push(await logs);
@@ -99,6 +108,10 @@ async function readClassroomLogs(client: PublicClient, wire: Address, deployBloc
       }
       break;
     }
+  }
+  if (useCheckpoint) {
+    const knownLogs = normalizeExplorerLogs(completedWireHistory.logs as ExplorerLog[]);
+    pages.push(knownLogs.filter(log => log.blockNumber <= blockNumber));
   }
   return pages.reverse().flat();
 }

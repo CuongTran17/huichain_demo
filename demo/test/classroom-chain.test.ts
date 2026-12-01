@@ -99,4 +99,20 @@ it("reads a single block and rejects missing event history instead of inventing 
   assert.deepEqual(recovered.applicants, [applicant]);
   assert.deepEqual((await readClassroomSnapshot(pruned, wire, 10n)).history, recovered.history);
   assert.equal(archiveFetch.mock.callCount(), 1);
+
+  const completedWire = "0x6e8751Ca3b0a9Dc8F6A2E3139A57C3DE65290C6A";
+  const checkpointClient = {
+    ...client,
+    getBlock: async () => ({ number: 12_248_550n, timestamp: 100n }),
+    getLogs: async ({ address, fromBlock, toBlock }: { address: string; fromBlock: bigint; toBlock: bigint }) => {
+      assert.equal(address, completedWire);
+      assert.equal(fromBlock, 12_248_539n);
+      assert.equal(toBlock, 12_248_550n);
+      return [];
+    },
+  } as unknown as PublicClient;
+  const historical = await readClassroomSnapshot(checkpointClient, completedWire, 11_969_004n);
+  assert.equal(historical.history.filter(log => log.event === "Contributed").length, 36);
+  assert.equal(historical.history.filter(log => log.event === "PayoutClaimed").length, 6);
+  assert.equal(archiveFetch.mock.callCount(), 1);
 });
