@@ -15,7 +15,7 @@ const state = { phase: 0, period: 0, deadline: 0n, currentCandidate: 6, triggerM
   retainedInterest: 0n, usedInterest: 0n, distributedInterest: 0n, principalLoss: 0n,
   obligationUncollected: 0n, defaultInterestUsed: 0n, commonInterestUsed: 0n, unallocatedUsdc: 0n };
 
-it("reads a single block and rejects missing event history instead of inventing zero", async () => {
+it("reads a single block and rejects missing event history instead of inventing zero", async t => {
   const seen: bigint[] = [];
   const memberIds: number[] = [];
   const client = {
@@ -78,4 +78,24 @@ it("reads a single block and rejects missing event history instead of inventing 
     return ranged.getLogs(args);
   } } as unknown as PublicClient;
   await assert.rejects(readClassroomSnapshot(missingPage, wire, 10n), /RPC page unavailable/);
+
+  const archiveFetch = t.mock.method(globalThis, "fetch", async (url: URL) => {
+    assert.equal(url.origin, "https://eth-sepolia.blockscout.com");
+    assert.equal(url.searchParams.get("address"), wire);
+    assert.equal(url.searchParams.get("fromBlock"), "50010");
+    assert.equal(url.searchParams.get("toBlock"), "100009");
+    const topics = encodeEventTopics({ abi: classroomAbi, eventName: "JoinRequested", args: { account: applicant } });
+    return Response.json({ status: "1", message: "OK", result: [100_009, 50_010].map(block => ({
+      blockNumber: `0x${block.toString(16)}`, transactionHash: "0x02", logIndex: "0x1", data: "0x",
+      topics: [...topics, null],
+    })) });
+  });
+  const pruned = { ...ranged, getLogs: async (args: { fromBlock: bigint }) => {
+    if (args.fromBlock === 50_010n) throw new Error("Pruned history unavailable");
+    return ranged.getLogs(args);
+  } } as unknown as PublicClient;
+  const recovered = await readClassroomSnapshot(pruned, wire, 10n);
+  assert.deepEqual(recovered.history.map(item => item.blockNumber), eventBlocks);
+  assert.deepEqual(recovered.applicants, [applicant]);
+  assert.equal(archiveFetch.mock.callCount(), 1);
 });

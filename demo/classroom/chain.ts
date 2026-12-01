@@ -1,4 +1,4 @@
-import { decodeEventLog, type Address, type PublicClient } from "viem";
+import { decodeEventLog, type Address, type Hex, type Log, type PublicClient } from "viem";
 import { classroomAbi } from "../shared/classroom-abi.js";
 import { PAIR, ROUTER, USDC } from "../shared/config.js";
 import { MEMBER_COUNT } from "./model.js";
@@ -37,14 +37,48 @@ export type ClassroomSnapshot = {
 
 const LOG_PAGE_SIZE = 50_000n; // PublicNode counts both endpoints of an eth_getLogs range.
 
+type ClassroomLog = Pick<Log<bigint, number, false>, "blockNumber" | "transactionHash" | "data" | "topics">;
+type ExplorerLog = { blockNumber: Hex; transactionHash: Hex; data: Hex; topics: (Hex | null)[]; logIndex: Hex };
+const EXPLORER_LOG_LIMIT = 1_000;
+
+async function readBlockscoutLogs(wire: Address, fromBlock: bigint, toBlock: bigint): Promise<ClassroomLog[]> {
+  const url = new URL("https://eth-sepolia.blockscout.com/api");
+  url.search = new URLSearchParams({ module: "logs", action: "getLogs", address: wire,
+    fromBlock: String(fromBlock), toBlock: String(toBlock) }).toString();
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`Blockscout không trả được lịch sử Sepolia (HTTP ${response.status}).`);
+  const { status, message, result } = await response.json() as {
+    status: string; message: string; result: ExplorerLog[] | string;
+  };
+  if (status === "0" && message === "No logs found" && Array.isArray(result) && !result.length) return [];
+  if (status !== "1" || !Array.isArray(result)) throw new Error(`Blockscout không trả được lịch sử Sepolia: ${message}.`);
+  // The endpoint can truncate at 1,000 results. Split a full page before using it.
+  if (result.length >= EXPLORER_LOG_LIMIT) {
+    if (fromBlock === toBlock) throw new Error("Blockscout không trả đủ sự kiện trong một block.");
+    const middle = (fromBlock + toBlock) / 2n;
+    return [...await readBlockscoutLogs(wire, fromBlock, middle), ...await readBlockscoutLogs(wire, middle + 1n, toBlock)];
+  }
+  return result.map(log => {
+    const [selector, ...indexed] = log.topics;
+    if (!selector) throw new Error("Blockscout trả về sự kiện thiếu chữ ký.");
+    return { blockNumber: BigInt(log.blockNumber), transactionHash: log.transactionHash, data: log.data,
+      topics: [selector, ...indexed.filter((topic): topic is Hex => topic !== null)] as [Hex, ...Hex[]],
+      logIndex: BigInt(log.logIndex) };
+  }).sort((a, b) => a.blockNumber === b.blockNumber
+    ? Number(a.logIndex - b.logIndex) : a.blockNumber < b.blockNumber ? -1 : 1);
+}
+
 async function readClassroomLogs(client: PublicClient, wire: Address, deployBlock: bigint, blockNumber: bigint) {
   if (deployBlock > blockNumber) throw new Error("Block triển khai nằm sau block Sepolia mới nhất.");
 
-  const logs = [];
+  const logs: ClassroomLog[] = [];
   for (let fromBlock = deployBlock; fromBlock <= blockNumber; fromBlock += LOG_PAGE_SIZE) {
     const pageEnd = fromBlock + LOG_PAGE_SIZE - 1n;
     const toBlock = pageEnd < blockNumber ? pageEnd : blockNumber;
-    const page = await client.getLogs({ address: wire, fromBlock, toBlock });
+    const page = await client.getLogs({ address: wire, fromBlock, toBlock }).catch(error => {
+      if (!/pruned history unavailable/i.test(String(error))) throw error;
+      return readBlockscoutLogs(wire, fromBlock, toBlock);
+    });
     for (const log of page) logs.push(log);
   }
   return logs;
